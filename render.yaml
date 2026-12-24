@@ -14,13 +14,13 @@ services:
     envVars:
       - key: JWT_SECRET
         generateValue: true
-      - key: ADMIN_EMAIL
+      - key: senoussibenabdelhakh@gmail.com
         sync: false
-      - key: ADMIN_PASSWORD
+      - key: senoussi@@##
         sync: false
       
         value: /var/data/anats.db
-      - key: CORS_ORIGIN
+      - key: senoussibenabdelhakh-collab/anats-tchad
         sync: false          # ex. https://VOTRE-NOM.github.io
       - key: SMTP_HOST
         sync: false
