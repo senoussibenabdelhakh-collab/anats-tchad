@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ANATS – Administration</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="portail.css">
+<style>
+:root{--bg:#0b0d14;--surface:#151925;--ink:#eef0f7;--mute:#9aa3bd;--line:#2a3045;--accent:#7a0a1e;--hi:#ff5a6e;--warn:#e11d48;--ok:#4fd187}
+.btn{color:#1a0006}.btn.alt{color:var(--ink)}
+.top{border-bottom:4px solid var(--hi)}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="portal.js"></script>
+<script>
+/* Espace ADMINISTRATEUR : alertes, centres, comptes, journal, données */
+function AdminVue({p}){
+  const [tab,setTab]=useState("tb");
+  const [err,setErr]=useState("");const [msg,setMsg]=useState("");
+  const [al,setAl]=useState({nonLues:0,alertes:[]});
+  const [stats,setStats]=useState(null);const [rdvs,setRdvs]=useState([]);const [centres,setCentres]=useState([]);
+  const [agents,setAgents]=useState([]);const [journal,setJournal]=useState([]);
+  const [nv,setNv]=useState({email:"",nom:"",role:"agent"});const [temp,setTemp]=useState(null);
+  const lireAlertes=async()=>{try{setAl(await p.call("/admin/alertes"));}catch(_){}};
+  async function charger(){
+    setErr("");
+    try{
+      setStats(await p.call("/admin/stats"));setRdvs(await p.call("/admin/rdv"));
+      setCentres(await (await fetch(API+"/centres")).json());
+      setAgents(await p.call("/admin/agents"));setJournal(await p.call("/admin/audit"));
+    }catch(x){setErr(x.message);}
+  }
+  useEffect(()=>{charger();lireAlertes();const i=setInterval(lireAlertes,10000);return()=>clearInterval(i);},[]);
+  useEffect(()=>{document.title=(al.nonLues?"("+al.nonLues+") ":"")+"ANATS – Administration";},[al.nonLues]);
+  async function agir(fn,ok){setErr("");setMsg("");setTemp(null);try{const d=await fn();if(ok)setMsg(ok);charger();return d;}catch(x){setErr(x.message);}}
+  const lu=a=>agir(async()=>{await p.call("/admin/alertes/"+a.id+"/lu",{method:"POST"});await lireAlertes();});
+  const toutLu=()=>agir(async()=>{await p.call("/admin/alertes/lues",{method:"POST"});await lireAlertes();});
+  const basculer=c=>agir(()=>p.call("/admin/centres/"+c.id,{method:"PUT",body:JSON.stringify({ouvert:!c.ouvert})}));
+  const creer=async e=>{e.preventDefault();const d=await agir(()=>p.call("/admin/agents",{method:"POST",body:JSON.stringify(nv)}));if(d)setTemp(d);};
+  const reset=async a=>{const d=await agir(()=>p.call("/admin/agents/"+a.id+"/reset",{method:"POST"}));if(d)setTemp(d);};
+  const activer=a=>agir(()=>p.call("/admin/agents/"+a.id,{method:"PUT",body:JSON.stringify({actif:!a.actif})}));
+  const dl=(path,nom)=>agir(()=>p.telecharger(path,nom));
+  const nonLues=al.alertes.filter(a=>!a.lu);
+  const tabs=[["tb","Tableau de bord"],["al","Alertes"],["rdv","Rendez-vous"],["cen","Centres"],["ag","Agents"],["jr","Journal"],["don","Données"],["mdp","Mon mot de passe"]];
+  const carteAlerte=a=>h("div",{className:"alerte",key:a.id},
+    h("div",null,(a.nom||a.email)+" veut entrer dans votre partie.",h("small",null,"Il ou elle "+a.detail+" · "+ilYa(a.date))),
+    !a.lu&&h("button",{onClick:()=>lu(a)},"Marquer comme lu"));
+  return h("div",null,
+    h("h1",null,"Administration"),h("p",{className:"sub"},"Zone réservée aux administrateurs."),
+    h("div",{"aria-live":"assertive"},nonLues.slice(0,3).map(carteAlerte)),
+    h("div",{className:"tabs"},tabs.map(t=>h("button",{key:t[0],className:"btn"+(tab===t[0]?"":" alt"),onClick:()=>{setTab(t[0]);setMsg("");setErr("");setTemp(null);}},t[1],t[0]==="al"&&al.nonLues>0&&h("span",{className:"nb"},al.nonLues)))),
+    err&&h("div",{className:"err",role:"alert"},err),msg&&h("div",{className:"msg",role:"status"},msg),
+    temp&&h("div",{className:"box",role:"status"},"Compte "+temp.email+" : mot de passe temporaire ",h("code",{className:"pwd"},temp.motDePasseTemporaire)," (affiché une seule fois, à transmettre en main propre)."),
+    tab==="tb"&&stats&&h("div",{className:"stats"},h("div",null,h("b",null,stats.rdv),"rendez-vous"),h("div",null,h("b",null,stats.dossiers.reduce((a,x)=>a+x.n,0)),"dossiers"),h("div",null,h("b",null,agents.filter(a=>a.actif).length),"comptes actifs"),h("div",null,h("b",null,al.nonLues),"alertes non lues")),
+    tab==="al"&&h("div",null,al.nonLues>0&&h("button",{className:"btn alt",style:{marginBottom:14},onClick:toutLu},"Tout marquer comme lu"),
+      al.alertes.length===0?h("p",{className:"sub"},"Aucune alerte."):Tbl(["Date","Compte","Événement","État"],al.alertes.map(a=>h("tr",{key:a.id},h("td",null,dateFr(a.date)),h("td",null,(a.nom||"")+" ("+a.email+")"),h("td",null,"veut entrer dans votre partie : "+a.detail),h("td",null,a.lu?"Lu":"Non lu"))))),
+    tab==="rdv"&&(rdvs.length===0?h("p",{className:"sub"},"Aucun rendez-vous."):Tbl(["N°","Nom","Téléphone","Quartier","Centre","Date"],rdvs.map(r=>h("tr",{key:r.id},h("td",null,r.numero),h("td",null,r.nom),h("td",null,r.tel),h("td",null,r.quartier||"–"),h("td",null,r.centre),h("td",null,r.date))))),
+    tab==="cen"&&centres.map(c=>h("div",{className:"row",key:c.id},h("div",null,h("b",null,c.nom),h("small",null,c.province+(c.ouvert?" · ouvert":" · fermé"))),h("button",{className:"btn alt",onClick:()=>basculer(c)},c.ouvert?"Fermer":"Rouvrir"))),
+    tab==="ag"&&h("div",null,
+      h("form",{className:"f",onSubmit:creer,style:{marginBottom:20}},
+        h("label",null,"Email",h("input",{type:"email",value:nv.email,onChange:e=>setNv({...nv,email:e.target.value})})),
+        h("label",null,"Nom complet",h("input",{value:nv.nom,onChange:e=>setNv({...nv,nom:e.target.value})})),
+        h("label",null,"Rôle",h("select",{value:nv.role,onChange:e=>setNv({...nv,role:e.target.value})},h("option",{value:"agent"},"Agent"),h("option",{value:"admin"},"Administrateur"))),
+        h("button",{className:"btn",type:"submit"},"Créer le compte")),
+      Tbl(["Nom","Email","Rôle","État","Actions"],agents.map(a=>h("tr",{key:a.id},h("td",null,a.nom),h("td",null,a.email),h("td",null,a.role),h("td",null,a.actif?(a.must_change?"En attente de 1re connexion":"Actif"):"Désactivé"),
+        h("td",null,a.email===p.me.email?"Vous":h(React.Fragment,null,h("button",{className:"lnk",onClick:()=>reset(a)},"Réinitialiser")," · ",h("button",{className:"lnk",onClick:()=>activer(a)},a.actif?"Désactiver":"Réactiver"))))))),
+    tab==="jr"&&(journal.length===0?h("p",{className:"sub"},"Journal vide."):Tbl(["Date","Compte","Action","Détail"],journal.map(j=>h("tr",{key:j.id},h("td",null,dateFr(j.date)),h("td",null,j.admin),h("td",null,j.action),h("td",null,j.cible))))),
+    tab==="don"&&h("div",{className:"grid"},[["Rendez-vous (CSV)","/admin/export/rdv.csv","rendez-vous.csv"],["Dossiers (CSV)","/admin/export/dossiers.csv","dossiers.csv"],["Sauvegarde de la base","/admin/backup","anats-sauvegarde.db"]].map(x=>
+      h("div",{key:x[0]},h("b",null,x[0]),h("div",{style:{marginTop:10}},h("button",{className:"btn",onClick:()=>dl(x[1],x[2])},"Télécharger"))))),
+    tab==="mdp"&&h(ChangerMdp,{p}));
+}
+/* Un agent déjà connecté qui ouvre cette page : l'administrateur est prévenu */
+function Admin(){
+  const [intrus,setIntrus]=useState(false);
+  useEffect(()=>{
+    let ta="";try{ta=sessionStorage.getItem("t_agent")||"";}catch(_){}
+    if(!ta)return;
+    setIntrus(true);
+    fetch(API+"/agent/tentative",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+ta},body:JSON.stringify({page:"admin.html"})}).catch(()=>{});
+  },[]);
+  const avant=intrus&&h("div",{className:"refus",role:"alert"},"Votre compte agent n’a pas accès à cette partie. L’administrateur a été prévenu.");
+  return h(Portail,{espace:"admin",titre:"ANATS · Administration",aide:"Zone réservée aux administrateurs. Toute tentative d’accès est signalée.",avant,Contenu:AdminVue});
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(Admin));
+</script>
+</body>
+</html>

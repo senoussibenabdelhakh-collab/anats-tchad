@@ -1,0 +1,38 @@
+# Blueprint Render : New > Blueprint > choisir le dépôt GitHub
+services:
+  - type: web
+    name: anats-api
+    runtime: node
+    plan: starter            # un disque persistant demande un plan payant : vérifier les prix sur render.com
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    disk:
+      name: anats-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DB_FILE
+        value: /var/data/anats.db
+      - key: CORS_ORIGIN
+        sync: false          # ex. https://VOTRE-NOM.github.io
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: ALERT_EMAIL
+        sync: false
+      - key: PUBLIC_URL
+        sync: false

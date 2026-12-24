@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ANATS – Espace agent</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="portail.css">
+<style>:root{--accent:#002664}</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="portal.js"></script>
+<script>
+/* Espace AGENT : rendez-vous et dossiers uniquement */
+function AgentVue({p}){
+  const [tab,setTab]=useState("rdv");
+  const [rdvs,setRdvs]=useState([]);const [date,setDate]=useState("");
+  const [dos,setDos]=useState({ref:"",etape:"0"});
+  const [msg,setMsg]=useState("");const [err,setErr]=useState("");
+  async function charger(){setErr("");try{setRdvs(await p.call("/admin/rdv"+(date?"?date="+date:"")));}catch(x){setErr(x.message);}}
+  useEffect(()=>{charger();},[date]);
+  async function majDossier(e){
+    e.preventDefault();setErr("");setMsg("");
+    try{const d=await p.call("/admin/dossiers/"+dos.ref.trim().toUpperCase(),{method:"PUT",body:JSON.stringify({etape:Number(dos.etape)})});setMsg("Dossier "+d.ref+" : "+ETAPES[d.etape]);}
+    catch(x){setErr(x.message);}
+  }
+  return h("div",null,
+    h("h1",null,"Espace agent"),h("p",{className:"sub"},"Rendez-vous des usagers et suivi des dossiers."),
+    h("div",{className:"tabs"},[["rdv","Rendez-vous"],["dos","Dossiers"],["mdp","Mon mot de passe"]].map(t=>h("button",{key:t[0],className:"btn"+(tab===t[0]?"":" alt"),onClick:()=>{setTab(t[0]);setMsg("");setErr("");}},t[1]))),
+    err&&h("div",{className:"err",role:"alert"},err),msg&&h("div",{className:"msg",role:"status"},msg),
+    tab==="rdv"&&h("div",null,
+      h("div",{style:{maxWidth:260,marginBottom:14}},h("input",{type:"date",value:date,onChange:e=>setDate(e.target.value),"aria-label":"Filtrer par date"})),
+      rdvs.length===0?h("p",{className:"sub"},"Aucun rendez-vous pour cette sélection."):
+      Tbl(["N°","Nom","Téléphone","Quartier","Centre","Date"],rdvs.map(r=>h("tr",{key:r.id},h("td",null,r.numero),h("td",null,r.nom),h("td",null,r.tel),h("td",null,r.quartier||"–"),h("td",null,r.centre),h("td",null,r.date))))),
+    tab==="dos"&&h("form",{className:"f",onSubmit:majDossier},
+      h("label",null,"Numéro de dossier",h("input",{value:dos.ref,onChange:e=>setDos({...dos,ref:e.target.value}),placeholder:"CNI-2026-0001"})),
+      h("label",null,"Nouvelle étape",h("select",{value:dos.etape,onChange:e=>setDos({...dos,etape:e.target.value})},ETAPES.map((t,i)=>h("option",{key:t,value:i},t)))),
+      h("button",{className:"btn",type:"submit"},"Mettre à jour")),
+    tab==="mdp"&&h(ChangerMdp,{p}));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(Portail,{espace:"agent",titre:"ANATS · Espace agent",aide:"Réservé aux agents de l’ANATS.",Contenu:AgentVue}));
+</script>
+</body>
+</html>
