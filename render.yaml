@@ -3,7 +3,7 @@ services:
   - type: web
     name: anats-api
     runtime: node
-    plan: starter            # un disque persistant demande un plan payant : vérifier les prix sur render.com
+    plan: free # un disque persistant demande un plan payant : vérifier les prix sur render.com
     buildCommand: npm install
     startCommand: node server.js
     healthCheckPath: /api/health
@@ -18,7 +18,7 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
-      - key: DB_FILE
+      
         value: /var/data/anats.db
       - key: CORS_ORIGIN
         sync: false          # ex. https://VOTRE-NOM.github.io
